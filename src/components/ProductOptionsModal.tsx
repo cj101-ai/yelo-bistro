@@ -14,7 +14,7 @@ interface ProductOptionsModalProps {
   onClose: () => void;
   onAddToCart: (
     item: FoodItem,
-    selectedOptions: SelectedFoodOption[],
+    selectegejdOptions: SelectedFoodOption[],
     unitPrice: number,
     quantity: number
   ) => void;

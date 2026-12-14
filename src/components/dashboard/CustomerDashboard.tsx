@@ -17,10 +17,13 @@ import {
   AlertCircle,
   CalendarDays,
   Receipt,
-  ChevronDown,
+  ArrowLeft,
   Pencil,
   Save,
   X,
+  Search,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 
 interface CustomerDashboardProps {
@@ -80,6 +83,18 @@ const formatDate = (date: string) =>
     hour: 'numeric',
     minute: '2-digit',
   })
+
+const getLocalDateString = (date: string) => {
+  const parsedDate = new Date(date)
+
+  if (Number.isNaN(parsedDate.getTime())) return ''
+
+  const year = parsedDate.getFullYear()
+  const month = String(parsedDate.getMonth() + 1).padStart(2, '0')
+  const day = String(parsedDate.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
 
 function getSelectedOptions(value: unknown): SelectedFoodOption[] {
   if (!value) return []
@@ -240,6 +255,14 @@ const getStatusStyle = (status: string | null | undefined) => {
     }
   }
 
+  if (value === 'pending') {
+    return {
+      background: '#fee2e2',
+      color: '#b91c1c',
+      icon: Clock,
+    }
+  }
+
   return {
     background: '#ffedd5',
     color: '#9a3412',
@@ -261,7 +284,7 @@ export default function CustomerDashboard({
   const [ordersLoading, setOrdersLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [message, setMessage] = useState('')
-  const [expandedOrders, setExpandedOrders] = useState<number[]>([])
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
 
   const [editingProfile, setEditingProfile] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
@@ -272,7 +295,19 @@ export default function CustomerDashboard({
     address: '',
   })
 
+  // Order history search, date filter and pagination
+  const [orderSearch, setOrderSearch] = useState('')
+  const [selectedOrderDate, setSelectedOrderDate] = useState('')
+  const [pageSizeChoice, setPageSizeChoice] = useState('5')
+  const [customPageSize, setCustomPageSize] = useState('')
+  const [currentPage, setCurrentPage] = useState(1)
+
   const isAdmin = profile?.role === 'admin'
+
+  const pageSize =
+    pageSizeChoice === 'custom'
+      ? Math.max(1, Math.min(500, Number(customPageSize) || 1))
+      : Number(pageSizeChoice)
 
   const loadDashboard = async (showRefresh = false) => {
     if (showRefresh) {
@@ -461,12 +496,72 @@ export default function CustomerDashboard({
     onLogout()
   }
 
-  const toggleOrder = (orderId: number) => {
-    setExpandedOrders((current) =>
-      current.includes(orderId)
-        ? current.filter((id) => id !== orderId)
-        : [...current, orderId]
-    )
+  // Filter orders by search text and the selected calendar date
+  const filteredOrders = orders.filter((order) => {
+    const search = orderSearch.trim().toLowerCase()
+
+    const matchesSearch =
+      !search ||
+      String(order.order_number || order.id)
+        .toLowerCase()
+        .includes(search) ||
+      String(order.customer_name || '')
+        .toLowerCase()
+        .includes(search) ||
+      String(order.customer_phone || '')
+        .toLowerCase()
+        .includes(search) ||
+      String(order.order_status || '')
+        .toLowerCase()
+        .replace(/_/g, ' ')
+        .includes(search) ||
+      (order.order_items || []).some((item) =>
+        String(item.product_name || '')
+          .toLowerCase()
+          .includes(search)
+      )
+
+    const matchesDate =
+      !selectedOrderDate ||
+      getLocalDateString(order.created_at) === selectedOrderDate
+
+    return matchesSearch && matchesDate
+  })
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredOrders.length / pageSize)
+  )
+
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+
+  const startIndex = (safeCurrentPage - 1) * pageSize
+  const endIndex = startIndex + pageSize
+
+  const paginatedOrders = filteredOrders.slice(
+    startIndex,
+    endIndex
+  )
+
+  const handlePageSizeChange = (
+    value: string
+  ) => {
+    setPageSizeChoice(value)
+    setCurrentPage(1)
+
+    if (value !== 'custom') {
+      setCustomPageSize('')
+    }
+  }
+
+  const handleSearchChange = (value: string) => {
+    setOrderSearch(value)
+    setCurrentPage(1)
+  }
+
+  const handleDateChange = (value: string) => {
+    setSelectedOrderDate(value)
+    setCurrentPage(1)
   }
 
   if (loading) {
@@ -847,270 +942,600 @@ export default function CustomerDashboard({
           )}
         </section>
 
-        {/* Complete order history */}
+        {/* Order history and dedicated order details view */}
         <section>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
-                <ShoppingBag size={23} />
-              </div>
-
-              <div>
-                <h2 className="text-xl font-extrabold text-gray-900 sm:text-2xl">
-                  Your Order History
-                </h2>
-
-                <p className="text-sm text-gray-500">
-                  All your orders, newest first
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => void loadDashboard(true)}
-              disabled={refreshing}
-              className="flex items-center gap-2 rounded-xl border border-yellow-300 bg-yellow-100 px-4 py-2.5 text-sm font-bold text-red-800 transition hover:bg-yellow-200 disabled:opacity-60"
-            >
-              <RefreshCw
-                size={16}
-                className={refreshing ? 'animate-spin' : ''}
-              />
-              Refresh
-            </button>
-          </div>
-
-          {ordersLoading ? (
-            <div className="rounded-2xl border border-yellow-200 bg-white p-10 text-center">
-              <div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-4 border-yellow-300 border-t-red-600" />
-
-              <p className="text-sm font-medium text-gray-600">
-                Loading your orders...
-              </p>
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="rounded-2xl border border-yellow-200 bg-white px-5 py-12 text-center shadow-sm">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-yellow-100 text-red-700">
-                <ShoppingBag size={30} />
-              </div>
-
-              <h3 className="text-lg font-extrabold text-gray-900">
-                No orders yet
-              </h3>
-
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-500">
-                Your order history will appear here when you place
-                your first order with YELO BISTRO.
-              </p>
-
-              <button
-                onClick={onMyOrders}
-                className="mt-5 rounded-xl bg-red-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-800"
-              >
-                Open My Orders
-              </button>
-            </div>
-          ) : (
+          {selectedOrder ? (
             <div className="space-y-5">
-              {orders.map((order) => {
-                const statusStyle = getStatusStyle(order.order_status)
-                const StatusIcon = statusStyle.icon
-                const isExpanded = expandedOrders.includes(order.id)
-
-                return (
-                  <article
-                    key={order.id}
-                    className="overflow-hidden rounded-2xl border border-yellow-200 bg-white shadow-sm transition hover:shadow-md"
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrder(null)}
+                    className="mb-3 inline-flex items-center gap-2 rounded-lg text-sm font-bold text-red-700 transition hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
                   >
-                    <div className="flex flex-col gap-4 border-b border-yellow-100 bg-gradient-to-r from-yellow-50 to-white p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Receipt
-                            className="shrink-0 text-red-700"
-                            size={18}
-                          />
+                    <ArrowLeft size={17} />
+                    Back to order history
+                  </button>
 
-                          <h3 className="break-words font-extrabold text-gray-900">
-                            Order {order.order_number || `#${order.id}`}
-                          </h3>
-                        </div>
+                  <h2 className="text-xl font-extrabold text-gray-900 sm:text-2xl">
+                    Order Details
+                  </h2>
 
-                        <p className="mt-2 flex items-center gap-2 text-xs text-gray-500 sm:text-sm">
-                          <CalendarDays
-                            className="shrink-0"
-                            size={15}
-                          />
-                          {formatDate(order.created_at)}
-                        </p>
-                      </div>
+                  <p className="mt-1 break-words text-sm text-gray-500">
+                    Complete information for order{' '}
+                    {selectedOrder.order_number || `#${selectedOrder.id}`}
+                  </p>
+                </div>
 
-                      <span
-                        className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold capitalize"
-                        style={{
-                          backgroundColor: statusStyle.background,
-                          color: statusStyle.color,
-                        }}
-                      >
-                        <StatusIcon size={14} />
-                        {(order.order_status || 'pending').replace(
-                          /_/g,
-                          ' '
-                        )}
-                      </span>
-                    </div>
+                <span
+                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold capitalize"
+                  style={{
+                    backgroundColor: getStatusStyle(selectedOrder.order_status).background,
+                    color: getStatusStyle(selectedOrder.order_status).color,
+                  }}
+                >
+                  {(() => {
+                    const Icon = getStatusStyle(selectedOrder.order_status).icon
+                    return <Icon size={14} />
+                  })()}
 
-                    <div className="p-4 sm:p-6">
-                      <h4 className="mb-4 text-sm font-extrabold text-gray-800">
-                        Items Ordered
-                      </h4>
+                  {(selectedOrder.order_status || 'pending').replace(/_/g, ' ')}
+                </span>
+              </div>
 
-                      {order.order_items?.length > 0 ? (
-                        <div className="space-y-4">
-                          {order.order_items.map((item) => {
-                            const options = getSelectedOptions(
-                              item.selected_options
-                            )
+              <div className="rounded-2xl border border-yellow-200 bg-white p-4 shadow-sm sm:p-6">
+                <h3 className="mb-4 text-base font-extrabold text-gray-900">
+                  Customer Information
+                </h3>
 
-                            return (
-                              <div
-                                key={item.id}
-                                className="border-b border-gray-100 pb-4 last:border-b-0 last:pb-0"
-                              >
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <p className="break-words font-semibold text-gray-800">
-                                      {item.product_name}
-                                    </p>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Detail
+                    label="Order Number"
+                    value={selectedOrder.order_number || `#${selectedOrder.id}`}
+                  />
 
-                                    <p className="mt-1 text-xs text-gray-500">
-                                      Quantity: {item.quantity}
-                                    </p>
+                  <Detail
+                    label="Customer Name"
+                    value={selectedOrder.customer_name || 'Not provided'}
+                  />
+
+                  <Detail
+                    label="Phone Number"
+                    value={selectedOrder.customer_phone || 'Not provided'}
+                  />
+
+                  <Detail
+                    label="Order Date"
+                    value={formatDate(selectedOrder.created_at)}
+                  />
+
+                  <Detail
+                    label="Delivery Address"
+                    value={selectedOrder.delivery_address || 'Not provided'}
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-yellow-200 bg-white shadow-sm">
+                <div className="border-b border-yellow-100 px-4 py-4 sm:px-6">
+                  <h3 className="font-extrabold text-gray-900">
+                    Items Ordered
+                  </h3>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Items, customizations, quantities and prices
+                  </p>
+                </div>
+
+                {selectedOrder.order_items?.length > 0 ? (
+                  <div className="divide-y divide-gray-100">
+                    {selectedOrder.order_items.map((item) => {
+                      const options = getSelectedOptions(item.selected_options)
+
+                      return (
+                        <div key={item.id} className="p-4 sm:p-6">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0">
+                              <h4 className="break-words font-bold text-gray-900">
+                                {item.product_name}
+                              </h4>
+
+                              <p className="mt-1 text-sm text-gray-500">
+                                Quantity: {item.quantity}
+                              </p>
+                            </div>
+
+                            <div className="text-left sm:text-right">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                Item Total
+                              </p>
+
+                              <p className="mt-1 text-base font-extrabold text-red-700">
+                                {formatMoney(item.subtotal ?? item.price * item.quantity)}
+                              </p>
+
+                              <p className="text-xs text-gray-500">
+                                {formatMoney(item.price)} each
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-4 rounded-xl bg-yellow-50 p-3 sm:p-4">
+                            <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-gray-700">
+                              Customization
+                            </p>
+
+                            {options.length > 0 ? (
+                              <div className="space-y-2">
+                                {options.map((option, index) => (
+                                  <div
+                                    key={`${option.groupId}-${option.choiceId}-${index}`}
+                                    className="flex flex-wrap items-start justify-between gap-2 text-sm text-gray-700"
+                                  >
+                                    <span className="min-w-0 break-words">
+                                      {option.groupName ? `${option.groupName}: ` : ''}
+                                      {option.choiceName}
+                                    </span>
+
+                                    <span className="shrink-0 font-semibold">
+                                      {option.price > 0
+                                        ? `+${formatMoney(option.price)}`
+                                        : 'Included'}
+                                    </span>
                                   </div>
-
-                                  <p className="shrink-0 text-sm font-bold text-gray-800">
-                                    {formatMoney(item.subtotal)}
-                                  </p>
-                                </div>
-
-                                {options.length > 0 && (
-                                  <div className="ml-3 mt-3 rounded-lg bg-yellow-50 p-3">
-                                    <p className="mb-2 text-xs font-bold text-gray-700">
-                                      Customizations
-                                    </p>
-
-                                    <div className="space-y-2">
-                                      {options.map((option, index) => (
-                                        <div
-                                          key={`${option.groupId}-${option.choiceId}-${index}`}
-                                          className="flex items-start justify-between gap-3 text-xs text-gray-600"
-                                        >
-                                          <span className="min-w-0 break-words">
-                                            <span className="mr-1 text-red-600">
-                                              +
-                                            </span>
-                                            {option.groupName
-                                              ? `${option.groupName}: `
-                                              : ''}
-                                            {option.choiceName}
-                                          </span>
-
-                                          {option.price > 0 && (
-                                            <span className="shrink-0 font-medium">
-                                              {formatMoney(option.price)}
-                                            </span>
-                                          )}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
+                                ))}
                               </div>
-                            )
-                          })}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-gray-500">
-                          Item details are unavailable for this order.
-                        </p>
-                      )}
-
-                      {order.delivery_address && (
-                        <div className="mt-5 flex items-start gap-2 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
-                          <MapPin
-                            size={17}
-                            className="mt-0.5 shrink-0 text-red-600"
-                          />
-
-                          <div className="min-w-0">
-                            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-gray-500">
-                              Delivery Address
-                            </p>
-
-                            <p className="break-words">
-                              {order.delivery_address}
-                            </p>
+                            ) : (
+                              <p className="text-sm text-gray-500">
+                                No customization selected.
+                              </p>
+                            )}
                           </div>
                         </div>
-                      )}
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="p-5 text-sm text-gray-500">
+                    Item details are unavailable for this order.
+                  </p>
+                )}
 
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-yellow-200 pt-4">
-                        <span className="text-sm font-semibold text-gray-600">
-                          Order Total
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-yellow-200 bg-yellow-50 px-4 py-5 sm:px-6">
+                  <span className="font-bold text-gray-700">
+                    Order Total
+                  </span>
+
+                  <span className="text-xl font-black text-red-700">
+                    {formatMoney(selectedOrder.total_amount)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+                    <ShoppingBag size={23} />
+                  </div>
+
+                  <div>
+                    <h2 className="text-xl font-extrabold text-gray-900 sm:text-2xl">
+                      Your Order History
+                    </h2>
+
+                    <p className="text-sm text-gray-500">
+                      All your orders, newest first
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => void loadDashboard(true)}
+                  disabled={refreshing}
+                  className="flex items-center gap-2 rounded-xl border border-yellow-300 bg-yellow-100 px-4 py-2.5 text-sm font-bold text-red-800 transition hover:bg-yellow-200 disabled:opacity-60"
+                >
+                  <RefreshCw
+                    size={16}
+                    className={refreshing ? 'animate-spin' : ''}
+                  />
+                  Refresh
+                </button>
+              </div>
+
+              {ordersLoading ? (
+                <div className="rounded-2xl border border-yellow-200 bg-white p-10 text-center">
+                  <div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-4 border-yellow-300 border-t-red-600" />
+
+                  <p className="text-sm font-medium text-gray-600">
+                    Loading your orders...
+                  </p>
+                </div>
+              ) : orders.length === 0 ? (
+                <div className="rounded-2xl border border-yellow-200 bg-white px-5 py-12 text-center shadow-sm">
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-yellow-100 text-red-700">
+                    <ShoppingBag size={30} />
+                  </div>
+
+                  <h3 className="text-lg font-extrabold text-gray-900">
+                    No orders yet
+                  </h3>
+
+                  <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-500">
+                    Your order history will appear here when you place
+                    your first order with YELO BISTRO.
+                  </p>
+
+                  <button
+                    onClick={onMyOrders}
+                    className="mt-5 rounded-xl bg-red-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-800"
+                  >
+                    Open My Orders
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Search and date filter */}
+                  <div className="grid grid-cols-1 gap-3 rounded-2xl border border-yellow-200 bg-white p-4 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="order-search"
+                        className="mb-2 block text-sm font-bold text-gray-700"
+                      >
+                        Search Orders
+                      </label>
+
+                      <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-3 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-yellow-200">
+                        <Search
+                          size={19}
+                          className="shrink-0 text-gray-400"
+                        />
+
+                        <input
+                          id="order-search"
+                          type="search"
+                          value={orderSearch}
+                          onChange={(event) =>
+                            handleSearchChange(event.target.value)
+                          }
+                          placeholder="Search order ID, food, status..."
+                          className="w-full min-w-0 bg-transparent py-3 text-sm text-gray-800 outline-none"
+                        />
+
+                        {orderSearch && (
+                          <button
+                            type="button"
+                            onClick={() => handleSearchChange('')}
+                            className="shrink-0 text-xs font-bold text-red-700 hover:text-red-900"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="order-date-filter"
+                        className="mb-2 block text-sm font-bold text-gray-700"
+                      >
+                        Filter by Date
+                      </label>
+
+                      <div className="flex items-center gap-3 rounded-xl border border-gray-200 px-3 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-yellow-200">
+                        <CalendarDays
+                          size={19}
+                          className="shrink-0 text-gray-400"
+                        />
+
+                        <input
+                          id="order-date-filter"
+                          type="date"
+                          value={selectedOrderDate}
+                          onChange={(event) =>
+                            handleDateChange(event.target.value)
+                          }
+                          className="w-full min-w-0 bg-transparent py-3 text-sm text-gray-800 outline-none"
+                        />
+
+                        {selectedOrderDate && (
+                          <button
+                            type="button"
+                            onClick={() => handleDateChange('')}
+                            className="shrink-0 text-xs font-bold text-red-700 hover:text-red-900"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Order count */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+                    <p>
+                      Showing{' '}
+                      <span className="font-bold text-gray-900">
+                        {filteredOrders.length === 0 ? 0 : startIndex + 1}
+                        {' - '}
+                        {Math.min(endIndex, filteredOrders.length)}
+                      </span>{' '}
+                      of{' '}
+                      <span className="font-bold text-gray-900">
+                        {filteredOrders.length}
+                      </span>{' '}
+                      orders
+                    </p>
+
+                    {(orderSearch || selectedOrderDate) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSearchChange('')
+                          handleDateChange('')
+                        }}
+                        className="font-semibold text-red-700 hover:text-red-900"
+                      >
+                        Clear all filters
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Orders table */}
+                  <div className="overflow-hidden rounded-2xl border border-yellow-200 bg-white shadow-sm">
+                    <div className="border-b border-yellow-100 px-4 py-4 sm:px-6">
+                      <h3 className="font-extrabold text-gray-900">
+                        Orders
+                      </h3>
+
+                      <p className="mt-1 text-xs text-gray-500">
+                        Select an order to view its full details.
+                      </p>
+                    </div>
+
+                    {filteredOrders.length === 0 ? (
+                      <div className="px-5 py-12 text-center">
+                        <Search
+                          size={32}
+                          className="mx-auto mb-3 text-gray-300"
+                        />
+
+                        <h3 className="font-bold text-gray-800">
+                          No matching orders found
+                        </h3>
+
+                        <p className="mt-1 text-sm text-gray-500">
+                          Try another search term or select a different date.
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleSearchChange('')
+                            handleDateChange('')
+                          }}
+                          className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-800"
+                        >
+                          Clear Filters
+                        </button>
+                      </div>
+                    ) : (
+                      <table className="w-full table-fixed border-collapse text-left">
+                        <thead className="hidden bg-yellow-50 md:table-header-group">
+                          <tr>
+                            <th className="w-[16%] px-4 py-4 text-xs font-extrabold uppercase tracking-wide text-gray-600">
+                              Order ID
+                            </th>
+
+                            <th className="w-[17%] px-4 py-4 text-xs font-extrabold uppercase tracking-wide text-gray-600">
+                              Date
+                            </th>
+
+                            <th className="w-[27%] px-4 py-4 text-xs font-extrabold uppercase tracking-wide text-gray-600">
+                              Food Ordered
+                            </th>
+
+                            <th className="w-[14%] px-4 py-4 text-xs font-extrabold uppercase tracking-wide text-gray-600">
+                              Order Total
+                            </th>
+
+                            <th className="w-[12%] px-4 py-4 text-xs font-extrabold uppercase tracking-wide text-gray-600">
+                              Order Status
+                            </th>
+
+                            <th className="w-[14%] px-4 py-4 text-xs font-extrabold uppercase tracking-wide text-gray-600">
+                              Action
+                            </th>
+                          </tr>
+                        </thead>
+
+                        <tbody className="block md:table-row-group">
+                          {paginatedOrders.map((order) => {
+                            const statusStyle = getStatusStyle(order.order_status)
+                            const StatusIcon = statusStyle.icon
+
+                            const foodNames =
+                              order.order_items
+                                ?.map((item) => item.product_name)
+                                .filter(Boolean) || []
+
+                            return (
+                              <tr
+                                key={order.id}
+                                className="block border-b border-gray-100 p-4 last:border-b-0 hover:bg-yellow-50/40 md:table-row md:p-0"
+                              >
+                                <td
+                                  data-label="Order ID"
+                                  className="flex items-start justify-between gap-4 py-2 text-sm before:shrink-0 before:font-bold before:text-gray-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+                                >
+                                  <span className="break-all text-right font-bold text-gray-900 md:text-left">
+                                    {order.order_number || `#${order.id}`}
+                                  </span>
+                                </td>
+
+                                <td
+                                  data-label="Date"
+                                  className="flex items-start justify-between gap-4 py-2 text-sm before:shrink-0 before:font-bold before:text-gray-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+                                >
+                                  <span className="text-right text-gray-600 md:text-left">
+                                    {formatDate(order.created_at)}
+                                  </span>
+                                </td>
+
+                                <td
+                                  data-label="Food Ordered"
+                                  className="flex items-start justify-between gap-4 py-2 text-sm before:shrink-0 before:font-bold before:text-gray-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+                                >
+                                  <span className="max-w-[65%] break-words text-right text-gray-700 md:max-w-none md:text-left">
+                                    {foodNames.length
+                                      ? foodNames.join(', ')
+                                      : 'Item details unavailable'}
+                                  </span>
+                                </td>
+
+                                <td
+                                  data-label="Order Total"
+                                  className="flex items-start justify-between gap-4 py-2 text-sm before:shrink-0 before:font-bold before:text-gray-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+                                >
+                                  <span className="text-right font-extrabold text-gray-900 md:text-left">
+                                    {formatMoney(order.total_amount)}
+                                  </span>
+                                </td>
+
+                                <td
+                                  data-label="Order Status"
+                                  className="flex items-start justify-between gap-4 py-2 text-sm before:shrink-0 before:font-bold before:text-gray-500 before:content-[attr(data-label)] md:table-cell md:px-4 md:py-4 md:before:hidden"
+                                >
+                                  <span
+                                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold capitalize"
+                                    style={{
+                                      backgroundColor: statusStyle.background,
+                                      color: statusStyle.color,
+                                    }}
+                                  >
+                                    <StatusIcon size={13} />
+
+                                    {(order.order_status || 'pending').replace(
+                                      /_/g,
+                                      ' '
+                                    )}
+                                  </span>
+                                </td>
+
+                                <td
+                                  data-label=" "
+                                  className="flex justify-end pt-3 md:table-cell md:px-4 md:py-4 md:text-left"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedOrder(order)}
+                                    className="w-full rounded-lg bg-red-700 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 md:w-auto"
+                                  >
+                                    View Order Detail
+                                  </button>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+
+                  {/* Pagination */}
+                  {filteredOrders.length > 0 && (
+                    <div className="flex flex-col gap-4 rounded-2xl border border-yellow-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label
+                          htmlFor="orders-per-page"
+                          className="text-sm font-semibold text-gray-700"
+                        >
+                          Show
+                        </label>
+
+                        <select
+                          id="orders-per-page"
+                          value={pageSizeChoice}
+                          onChange={(event) =>
+                            handlePageSizeChange(event.target.value)
+                          }
+                          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-yellow-200"
+                        >
+                          <option value="5">5</option>
+                          <option value="10">10</option>
+                          <option value="15">15</option>
+                          <option value="20">20</option>
+                          <option value="custom">Custom</option>
+                        </select>
+
+                        <span className="text-sm text-gray-600">
+                          entries per page
                         </span>
 
-                        <span className="text-xl font-black text-red-700">
-                          {formatMoney(order.total_amount)}
-                        </span>
+                        {pageSizeChoice === 'custom' && (
+                          <input
+                            type="number"
+                            min="1"
+                            max="500"
+                            value={customPageSize}
+                            onChange={(event) => {
+                              const value = event.target.value
+
+                              setCustomPageSize(value)
+                              setCurrentPage(1)
+                            }}
+                            placeholder="Enter number"
+                            className="w-28 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-yellow-200"
+                          />
+                        )}
                       </div>
 
-                      <button
-                        onClick={() => toggleOrder(order.id)}
-                        aria-expanded={isExpanded}
-                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm font-bold text-red-800 transition hover:bg-yellow-100"
-                      >
-                        {isExpanded
-                          ? 'Hide Order Details'
-                          : 'View Order Details'}
+                      <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                        <p className="text-sm text-gray-600">
+                          Page{' '}
+                          <span className="font-bold text-gray-900">
+                            {safeCurrentPage}
+                          </span>{' '}
+                          of{' '}
+                          <span className="font-bold text-gray-900">
+                            {totalPages}
+                          </span>
+                        </p>
 
-                        <ChevronDown
-                          size={17}
-                          className={`transition-transform ${
-                            isExpanded ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </button>
-
-                      {isExpanded && (
-                        <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 text-sm sm:grid-cols-2">
-                          <Detail
-                            label="Order Number"
-                            value={
-                              order.order_number || `#${order.id}`
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCurrentPage((page) => Math.max(1, page - 1))
                             }
-                          />
+                            disabled={safeCurrentPage <= 1}
+                            className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-yellow-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <ChevronLeft size={16} />
+                            Previous
+                          </button>
 
-                          <Detail
-                            label="Name"
-                            value={order.customer_name}
-                          />
-
-                          <Detail
-                            label="Phone Number"
-                            value={
-                              order.customer_phone || 'Not provided'
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCurrentPage((page) =>
+                                Math.min(totalPages, page + 1)
+                              )
                             }
-                          />
-
-                          <Detail
-                            label="Order Date"
-                            value={formatDate(order.created_at)}
-                          />
+                            disabled={safeCurrentPage >= totalPages}
+                            className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-yellow-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Next
+                            <ChevronRight size={16} />
+                          </button>
                         </div>
-                      )}
+                      </div>
                     </div>
-                  </article>
-                )
-              })}
-            </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
 
@@ -1181,6 +1606,7 @@ function Detail({
   return (
     <div className="min-w-0">
       <p className="text-xs text-gray-500">{label}</p>
+
       <p className="mt-1 break-words font-semibold text-gray-800">
         {value}
       </p>
@@ -1204,4 +1630,3 @@ function AdminButton({
     </button>
   )
 }
-
