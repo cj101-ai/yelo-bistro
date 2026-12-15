@@ -2630,7 +2630,7 @@ export default function AdminProducts() {
           </button>
 
 
-
+{/*
           <button
 
             onClick={importProducts}
@@ -2642,7 +2642,7 @@ export default function AdminProducts() {
             Import Menu
 
           </button>
-
+*/}
 
 
           <button
@@ -2913,17 +2913,6 @@ export default function AdminProducts() {
 
                     </div>
 
-
-
-                    {product.description && (
-
-                      <p className="text-sm text-gray-600 mt-2">
-
-                        {product.description}
-
-                      </p>
-
-                    )}
 
 
 
