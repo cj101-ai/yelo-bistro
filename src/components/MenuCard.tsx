@@ -165,7 +165,7 @@ export default function MenuCard({
               Price
             </span>
 
-            <span className="text-xl xs:text-sm sm:text-base md:text-lg font-black text-yellow-500 flex items-center truncate">
+            <span className="text-xl xs:text-sm sm:text-base md:text-lg font-black text-red-500 flex items-center truncate">
               ₦{item.price.toLocaleString()}
             </span>
           </div>
@@ -210,9 +210,10 @@ export default function MenuCard({
                     text-[10px] xs:text-xs sm:text-sm
                     whitespace-nowrap
                     rounded-lg sm:rounded-xl
-                    bg-yellow-400
-                    hover:bg-yellow-500
-                    text-black
+                    bg-red-500
+                    hover:bg-yellow-400
+                    text-white
+                    hover:text-black
                     font-bold
                     flex
                     items-center

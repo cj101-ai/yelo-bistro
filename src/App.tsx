@@ -1530,13 +1530,16 @@ const isStaff = isAdmin || isSubAdmin;
         </div>
       </div>
 
-      {/* FOOTER — REMAINS VISIBLE */}
+     {/* FOOTER — HIDDEN ON ADMIN DASHBOARD */}
 
-      <Footer
-        setActiveTab={(tab: OldNavigationTab) => {
-          handleNavbarTab(tab);
-        }}
-      />
+{!(activeTab === 'profile' && isStaff) && (
+  <Footer
+    setActiveTab={(tab: OldNavigationTab) => {
+      handleNavbarTab(tab);
+    }}
+  />
+)}
+      
 
       {/* TOASTER */}
 

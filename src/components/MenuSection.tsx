@@ -275,7 +275,7 @@ export default function MenuSection({
   const categories: CategoryType[] = [
     'All',
     'Wings',
-    'Cocktail Wings',
+    'Shawarma',
     'Pasta',
     'Combo Deals'
   ];
@@ -440,7 +440,7 @@ export default function MenuSection({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center py-20">
-            <div className="w-10 h-10 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin mx-auto mb-5" />
+            <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin mx-auto mb-5" />
 
             <p className="text-sm font-bold text-neutral-500 dark:text-neutral-400">
               Loading our menu...
@@ -486,13 +486,13 @@ export default function MenuSection({
 
         {/* Content Header */}
         <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-          <p className="text-red-500 font-extrabold text-sm uppercase tracking-widest font-mono">
+          <p className="text-yellow-400 font-extrabold text-sm uppercase tracking-widest font-mono">
             {compact
               ? ''
               : 'Explore Culinary Creations'}
           </p>
 
-          <h2 className="text-6xl sm:text-8xl font-black text-yellow-400 dark:text-white tracking-tight">
+          <h2 className="text-6xl sm:text-8xl font-black text-red-500 dark:text-white tracking-tight">
             MAIN MENU
           </h2>
         </div>
@@ -503,7 +503,7 @@ export default function MenuSection({
             className="space-y-6 mb-10"
             id="filter-sorting-panel"
           >
-            <div className="w-full bg-yellow-400 dark:bg-red-700 rounded-xl sm:rounded-2xl p-1 shadow-md mx-auto">
+            <div className="w-full bg-red-500 dark:bg-red-700 rounded-xl sm:rounded-2xl p-1 shadow-md mx-auto">
               <div className="flex items-center justify-start sm:justify-center gap-8 sm:gap-9 overflow-x-auto no-scrollbar scroll-smooth px-1">
 
                 {categories.map(cat => {
@@ -547,13 +547,13 @@ export default function MenuSection({
 
               {/* Category Header */}
               <div className="flex items-center w-full my-16">
-                <div className="flex-1 h-[4px] bg-yellow-400" />
+                <div className="flex-1 h-[4px] bg-red-500" />
 
-                <h2 className="mx-8 text-3xl md:text-4xl font-black uppercase tracking-[0.08em] text-yellow-400 whitespace-nowrap flex items-center gap-2">
+                <h2 className="mx-8 text-3xl md:text-4xl font-black uppercase tracking-[0.08em] text-red-500 whitespace-nowrap flex items-center gap-2">
                   {category}
                 </h2>
 
-                <div className="flex-1 h-[4px] bg-yellow-400" />
+                <div className="flex-1 h-[4px] bg-red-500" />
               </div>
 
               {/* Cards */}

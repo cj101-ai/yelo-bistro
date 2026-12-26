@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
@@ -85,6 +86,11 @@ export default function CustomerManagement() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState('5')
+  const [customPageSize, setCustomPageSize] = useState('25')
 
   useEffect(() => {
     void fetchCustomers()
@@ -203,6 +209,25 @@ export default function CustomerManagement() {
       }
     })
   }, [customers, searchTerm, sortBy])
+
+  const effectivePageSize =
+    pageSize === 'custom'
+      ? Math.max(1, Math.min(500, Number.parseInt(customPageSize, 10) || 1))
+      : Number(pageSize)
+
+  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / effectivePageSize))
+  const paginatedCustomers = filteredCustomers.slice(
+    (currentPage - 1) * effectivePageSize,
+    currentPage * effectivePageSize
+  )
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, sortBy, pageSize, customPageSize])
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages)
+  }, [currentPage, totalPages])
 
   const totalOrders = customers.reduce((total, customer) => total + customer.total_orders, 0)
   const customersWithOrders = customers.filter((customer) => customer.total_orders > 0).length
@@ -427,18 +452,18 @@ export default function CustomerManagement() {
                 <div>
                   <label htmlFor="customer-search" className="mb-2 block text-sm font-semibold text-gray-700">Search customers</label>
                   <div className="relative">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true">
-                    <circle cx="10.8" cy="10.8" r="6.8" />
-                    <path d="m16 16 4.5 4.5" strokeLinecap="round" />
-                  </svg>
-                  <input
-                    id="customer-search"
-                    type="text"
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search name, email, phone, or address..."
-                    className="min-h-12 w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-16 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-50"
-                  />
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden="true">
+                      <circle cx="10.8" cy="10.8" r="6.8" />
+                      <path d="m16 16 4.5 4.5" strokeLinecap="round" />
+                    </svg>
+                    <input
+                      id="customer-search"
+                      type="text"
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      placeholder="Search name, email, phone, or address..."
+                      className="min-h-12 w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-11 pr-16 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-red-500 focus:bg-white focus:ring-4 focus:ring-red-50"
+                    />
                     {searchTerm && (
                       <button
                         type="button"
@@ -494,59 +519,153 @@ export default function CustomerManagement() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1040px] border-collapse text-left">
-                <thead>
-                  <tr className="bg-[#fffaf4] text-xs uppercase tracking-wider text-gray-500">
-                    <th scope="col" className="px-5 py-4 font-bold">Name</th>
-                    <th scope="col" className="px-5 py-4 font-bold">Email address</th>
-                    <th scope="col" className="px-5 py-4 font-bold">Phone number</th>
-                    <th scope="col" className="px-5 py-4 text-center font-bold">Total orders</th>
-                    <th scope="col" className="px-5 py-4 text-right font-bold">Total revenue</th>
-                    <th scope="col" className="px-5 py-4 text-right font-bold">Order history</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {filteredCustomers.map((customer) => (
-                    <tr key={customer.id} className="bg-white transition hover:bg-[#fffdf8]">
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-800 text-sm font-extrabold uppercase text-yellow-300">
-                            {customer.customer_name.trim().charAt(0) || 'C'}
-                          </div>
-                          <div>
-                            <p className="font-bold text-gray-900">{customer.customer_name || 'Unnamed customer'}</p>
-                            <p className="mt-0.5 text-xs text-gray-400">Customer account</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-sm text-gray-600">{customer.email || 'Not provided'}</td>
-                      <td className="px-5 py-4 text-sm text-gray-600">{customer.customer_phone || 'Not provided'}</td>
-                      <td className="px-5 py-4 text-center">
-                        <span className="inline-flex min-w-10 items-center justify-center rounded-full bg-yellow-100 px-3 py-1.5 text-sm font-extrabold text-red-900">
-                          {customer.total_orders}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-right text-sm font-extrabold text-gray-900 whitespace-nowrap">
-                        {formatMoney(customer.total_revenue)}
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCustomerId(customer.id)}
-                          className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-red-800 px-3.5 py-2 text-sm font-bold text-yellow-300 transition hover:bg-red-900 focus:outline-none focus:ring-4 focus:ring-red-100"
-                        >
-                          View history
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4" aria-hidden="true">
-                            <path d="M5 12h14m-6-6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </button>
-                      </td>
+            <>
+              {/* Responsive table: columns remain in table format without horizontal scrolling */}
+              <div className="w-full">
+                <table className="w-full table-fixed border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#fffaf4] text-[10px] uppercase tracking-wide text-gray-500 sm:text-xs">
+                      <th scope="col" className="w-[22%] px-2 py-3 font-bold sm:px-4 sm:py-4">Name</th>
+                      <th scope="col" className="w-[23%] px-2 py-3 font-bold sm:px-4 sm:py-4">Email address</th>
+                      <th scope="col" className="w-[16%] px-2 py-3 font-bold sm:px-4 sm:py-4">Phone number</th>
+                      <th scope="col" className="w-[11%] px-1 py-3 text-center font-bold sm:px-3 sm:py-4">Orders</th>
+                      <th scope="col" className="w-[14%] px-1 py-3 text-right font-bold sm:px-3 sm:py-4">Revenue</th>
+                      <th scope="col" className="w-[14%] px-1 py-3 text-center font-bold sm:px-3 sm:py-4">History</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {paginatedCustomers.map((customer) => (
+                      <tr key={customer.id} className="bg-white transition hover:bg-[#fffdf8]">
+                        <td className="break-words px-2 py-3 sm:px-4 sm:py-4">
+                          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                            <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-800 text-sm font-extrabold uppercase text-yellow-300 sm:flex">
+                              {customer.customer_name.trim().charAt(0) || 'C'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="break-words text-xs font-bold text-gray-900 sm:text-sm">
+                                {customer.customer_name || 'Unnamed customer'}
+                              </p>
+                              <p className="mt-0.5 text-[10px] text-gray-400 sm:text-xs">Customer account</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="break-all px-2 py-3 text-[11px] text-gray-600 sm:px-4 sm:py-4 sm:text-sm">
+                          {customer.email || 'Not provided'}
+                        </td>
+                        <td className="break-words px-2 py-3 text-[11px] text-gray-600 sm:px-4 sm:py-4 sm:text-sm">
+                          {customer.customer_phone || 'Not provided'}
+                        </td>
+                        <td className="px-1 py-3 text-center sm:px-3 sm:py-4">
+                          <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-yellow-100 px-2 py-1 text-xs font-extrabold text-red-900 sm:min-w-10 sm:px-3 sm:py-1.5 sm:text-sm">
+                            {customer.total_orders}
+                          </span>
+                        </td>
+                        <td className="break-words px-1 py-3 text-right text-[10px] font-extrabold text-gray-900 sm:px-3 sm:py-4 sm:text-sm">
+                          {formatMoney(customer.total_revenue)}
+                        </td>
+                        <td className="px-1 py-3 text-center sm:px-3 sm:py-4">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCustomerId(customer.id)}
+                            className="inline-flex min-h-9 w-full items-center justify-center rounded-lg bg-red-800 px-1.5 py-2 text-[10px] font-bold leading-tight text-yellow-300 transition hover:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-100 sm:min-h-10 sm:w-auto sm:gap-2 sm:px-3.5 sm:text-xs"
+                          >
+                            View history
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="ml-1 hidden h-4 w-4 sm:block" aria-hidden="true">
+                              <path d="M5 12h14m-6-6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination controls */}
+              <div className="flex flex-col gap-4 border-t border-gray-100 px-4 py-5 sm:px-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-gray-500">
+                    Showing <span className="font-bold text-gray-900">{(currentPage - 1) * effectivePageSize + 1}</span>
+                    {' '}to <span className="font-bold text-gray-900">{Math.min(currentPage * effectivePageSize, filteredCustomers.length)}</span>
+                    {' '}of <span className="font-bold text-gray-900">{filteredCustomers.length}</span> customers
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="customer-page-size" className="text-sm font-semibold text-gray-600">Show</label>
+                    <select
+                      id="customer-page-size"
+                      value={pageSize}
+                      onChange={(event) => setPageSize(event.target.value)}
+                      className="min-h-10 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                    >
+                      <option value="5">5</option>
+                      <option value="10">10</option>
+                      <option value="15">15</option>
+                      <option value="20">20</option>
+                      <option value="custom">Custom</option>
+                    </select>
+
+                    {pageSize === 'custom' && (
+                      <input
+                        type="number"
+                        min="1"
+                        max="500"
+                        value={customPageSize}
+                        onChange={(event) => setCustomPageSize(event.target.value)}
+                        aria-label="Custom customers per page"
+                        placeholder="Enter number"
+                        className="min-h-10 w-28 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                      />
+                    )}
+                    <span className="text-sm text-gray-500">per page</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                    disabled={currentPage === 1}
+                    className="min-h-10 rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+
+                  <div className="flex flex-wrap items-center justify-center gap-1">
+                    {Array.from({ length: totalPages }, (_, index) => index + 1)
+                      .filter((page) => page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1)
+                      .map((page, index, visiblePages) => (
+                        <span key={page} className="contents">
+                          {index > 0 && visiblePages[index - 1] !== page - 1 && (
+                            <span className="px-1 text-gray-400">...</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setCurrentPage(page)}
+                            aria-current={currentPage === page ? 'page' : undefined}
+                            className={`min-h-10 min-w-10 rounded-lg px-3 py-2 text-sm font-bold transition ${
+                              currentPage === page
+                                ? 'bg-red-800 text-yellow-300'
+                                : 'border border-gray-200 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            {page}
+                          </button>
+                        </span>
+                      ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                    disabled={currentPage === totalPages}
+                    className="min-h-10 rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </section>
       </div>

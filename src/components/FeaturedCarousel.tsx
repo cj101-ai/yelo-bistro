@@ -228,13 +228,13 @@ export default function FeaturedCarousel({
     <section className="relative w-full max-w-7xl mx-auto py-8 px-4">
       {/* Title */}
       <div className="flex items-center justify-center gap-2 sm:gap-6 md:gap-8 mb-8 w-full">
-        <div className="flex-1 min-w-[10px] sm:min-w-[50px] h-[2px] md:h-[3px] bg-yellow-400" />
+        <div className="flex-1 min-w-[10px] sm:min-w-[50px] h-[2px] md:h-[3px] bg-red-500" />
 
-        <h2 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold uppercase tracking-wide text-yellow-400 whitespace-nowrap">
+        <h2 className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold uppercase tracking-wide text-red-500 whitespace-nowrap">
           Customer Favorites
         </h2>
 
-        <div className="flex-1 min-w-[10px] sm:min-w-[50px] h-[2px] md:h-[3px] bg-yellow-400" />
+        <div className="flex-1 min-w-[10px] sm:min-w-[50px] h-[2px] md:h-[3px] bg-red-500" />
       </div>
 
       {/* Carousel Container */}

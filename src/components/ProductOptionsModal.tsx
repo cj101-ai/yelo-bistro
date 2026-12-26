@@ -530,7 +530,7 @@ export default function ProductOptionsModal({
                   disabled={!requiredGroupsComplete}
                   className={`w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all ${
                     requiredGroupsComplete
-                      ? 'bg-yellow-400 hover:bg-yellow-500 text-neutral-900 cursor-pointer shadow-lg shadow-yellow-400/10'
+                      ? 'bg-red-500 hover:bg-yellow-400 text-neutral-900 cursor-pointer shadow-lg shadow-yellow-400/10'
                       : 'bg-stone-200 dark:bg-neutral-800 text-stone-400 dark:text-neutral-600 cursor-not-allowed'
                   }`}
                 >

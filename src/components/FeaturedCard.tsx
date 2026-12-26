@@ -38,7 +38,7 @@ export default function FeaturedCard({
         {/* Bottom Row: Price and Actions */}
         <div className="flex items-center justify-between gap-1 mt-auto">
           {/* Price */}
-          <span className="text-base sm:text-lg font-black text-yellow-400 flex items-center">
+          <span className="text-base sm:text-lg font-black text-red-500 flex items-center">
             ₦{item.price.toLocaleString()}
           </span>
 
@@ -79,7 +79,7 @@ export default function FeaturedCard({
                   </div>
                 ));
               }}
-              className="border border-yellow-500 hover:bg-yellow-300 hover:text-black transition-colors rounded-full px-3.5 py-1 font-bold text-base text-yellow-500 whitespace-nowrap"
+              className="border border-red-500 hover:bg-yellow-300 hover:text-black transition-colors rounded-full px-3.5 py-1 font-bold text-base text-red-500 whitespace-nowrap"
             >
               Add to cart
             </button>
